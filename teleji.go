@@ -1,5 +1,5 @@
 /*
-history:
+HISTORY
 2017-0520 v1
 2017-0320 v2
 2019-0927 TrimSpace(message)
@@ -10,19 +10,23 @@ history:
 024/0529 TgMessageText env var instead of reading from stdin
 024/0529 escape cmd
 */
-
 /*
-usage:
+USAGE
 teleji - reads text from TgMessageText env var and sends the message
 teleji escape - reads text from TgMessageText env var, prints escaped text to stdout
 teleji escape VAR_NAME - reads text from VAR_NAME env var, prints escaped text to stdout
 teleji version - prints version to stdout
 */
-
-// https://core.telegram.org/bots/api
-
-// GoFixDiff GoGet GoFmt GoBuildNull GoBuild
-// GoRun
+/*
+https://core.telegram.org/bots/api
+*/
+/*
+GoFixDiff
+GoGet
+GoBuildNull
+GoBuild
+GoRun
+*/
 
 // TODO escape in main
 
@@ -50,107 +54,100 @@ var (
 	VERSION string
 	VERBOSE bool
 
-	TgApiUrl                = TgApiUrlDef
-	TgToken                 string
-	TgChatIds               []int64
-	TgMessageIds            []int
-	TgPrefix                string
-	TgSuffix                string
-	TgParseMode             string
-	TgDisableNotification   bool = true
+	TgApiUrl = TgApiUrlDef
+	TgToken string
+	TgChatIds []int64
+	TgMessageIds []int
+	TgPrefix string
+	TgSuffix string
+	TgParseMode string
+	TgDisableNotification bool = true
 	TgDisableWebPagePreview bool = true
-	TgPre                   bool = false
-	//CgiMode     bool
-
+	TgPre bool = false
+	//CgiMode bool
+	
 	TgMessageText string
+	
+	F = fmt.Sprintf
+	pout = fmt.Print
+	args = os.Args[1:]
+	exit = os.Exit
 )
 
 func init() {
 
-	if len(os.Args) == 2 && os.Args[1] == "version" {
-		fmt.Print(VERSION + NL)
-		os.Exit(0)
+	if len(args) == 1 && args[0] == "version" {
+		pout(VERSION+NL)
+		exit(0)
 	}
 
 	TgMessageText = os.Getenv("TgMessageText")
 	TgMessageText = strings.TrimSpace(TgMessageText)
 
-	if len(os.Args) > 1 && os.Args[1] == "escape" {
+	if len(args)>0 && args[0] == "escape" {
 
-		if len(os.Args) > 2 {
-			TgMessageText = os.Getenv(os.Args[2])
+		if len(args)>1 {
+			TgMessageText = os.Getenv(args[1])
 			TgMessageText = strings.TrimSpace(TgMessageText)
 		}
-
 		// https://core.telegram.org/bots/api#markdownv2-style
 		for _, c := range "\\_*[]()~`>#+-=|{}.!" {
 			TgMessageText = strings.ReplaceAll(TgMessageText, string(c), "\\"+string(c))
 		}
-
-		fmt.Println(TgMessageText)
-		os.Exit(0)
+		pout(TgMessageText+NL)
+		exit(0)
 
 	}
 
 	if TgMessageText == "" {
 		perr("ERROR Empty TgMessageText")
-		os.Exit(1)
+		exit(1)
 	}
 
-	if os.Getenv("VERBOSE") != "" {
-		VERBOSE = true
-	}
+	if os.Getenv("VERBOSE") != "" { VERBOSE = true }
 
-	if v := os.Getenv("TgApiUrl"); v != "" {
-		TgApiUrl = v
-	}
-	perr("TgApiUrl [%s]", TgApiUrl)
+	if v := os.Getenv("TgApiUrl"); v != "" { TgApiUrl = v }
+	perr(F("TgApiUrl [%s]", TgApiUrl))
 
 	TgToken = os.Getenv("TgToken")
-	if TgToken == "" {
+	if TgToken=="" {
 		perr("ERROR Empty TgToken env var")
-		os.Exit(1)
+		exit(1)
 	}
 
-	for _, i := range strings.Split(os.Getenv("TgChatId"), ",") {
-		if i == "" {
-			continue
-		}
+	for _, chid := range strings.Split(os.Getenv("TgChatId"), ",") {
+		if chid=="" { continue }
 		var chatid int64
 		var err error
-		chatid, err = strconv.ParseInt(i, 10, 64)
-		if err != nil || chatid == 0 {
-			perr("ERROR Invalid chat id [%s]", i)
+		chatid, err = strconv.ParseInt(chid, 10, 64)
+		if err!=nil || chatid==0 {
+			perr(F("ERROR Invalid chat id [%s]", chid))
 		}
 		TgChatIds = append(TgChatIds, chatid)
 	}
-	if len(TgChatIds) == 0 {
+	if len(TgChatIds)==0 {
 		perr("ERROR Empty or invalid TgChatId env var")
-		os.Exit(1)
+		exit(1)
 	}
 
-	for _, i := range strings.Split(os.Getenv("TgMessageId"), ",") {
-		if i == "" {
-			continue
-		}
-		messageid, err := strconv.Atoi(i)
-		if err != nil || messageid == 0 {
-			perr("ERROR invalid message id [%s]", i)
+	for _, mid := range strings.Split(os.Getenv("TgMessageId"), ",") {
+		if mid=="" { continue }
+		messageid, err := strconv.Atoi(mid)
+		if err!=nil || messageid==0 {
+			perr(F("ERROR invalid message id [%s]", mid))
 		}
 		TgMessageIds = append(TgMessageIds, messageid)
 	}
-	if len(TgMessageIds) > 0 && len(TgMessageIds) != len(TgChatIds) {
+	if len(TgMessageIds)>0 && len(TgMessageIds) != len(TgChatIds) {
 		perr("ERROR number of message ids should be equal to number of chat ids")
-		os.Exit(1)
+		exit(1)
 	}
 
 	TgParseMode = os.Getenv("TgParseMode")
 	TgPrefix = os.Getenv("TgPrefix")
 	TgSuffix = os.Getenv("TgSuffix")
 
-	if os.Getenv("TgPre") != "" {
-		TgPre = true
-	}
+	if os.Getenv("TgPre")!="" { TgPre = true }
 }
 
 func main() {
@@ -160,7 +157,6 @@ func main() {
 		if len(os.Args) > 1 && os.Args[1] == "-cgi" {
 			CgiMode = true
 		}
-
 		remotehost := os.Getenv("REMOTE_HOST")
 		if CgiMode {
 			message = fmt.Sprintf("%s/ %s", remotehost, message)
@@ -183,9 +179,9 @@ func main() {
 	}
 
 	var smresp struct {
-		OK          bool   `json:"ok"`
+		OK bool   `json:"ok"`
 		Description string `json:"description"`
-		Result      struct {
+		Result struct {
 			MessageId int64 `json:"message_id"`
 		} `json:"result"`
 	}
@@ -193,111 +189,103 @@ func main() {
 
 	for i, _ := range TgChatIds {
 		if len(TgMessageIds) == 0 {
+
 			sendMessage := TgSendMessageRequest{
-				ChatId:                TgChatIds[i],
-				Text:                  TgMessageText,
-				ParseMode:             TgParseMode,
-				DisableNotification:   TgDisableNotification,
+				ChatId: TgChatIds[i],
+				Text: TgMessageText,
+				ParseMode: TgParseMode,
+				DisableNotification: TgDisableNotification,
 				DisableWebPagePreview: TgDisableWebPagePreview,
 			}
 			sendMessageJSON, err := json.Marshal(sendMessage)
-			if err != nil {
-				perr("ERROR json.Marshal %v", err)
-				os.Exit(1)
+			if err!=nil {
+				perr(F("ERROR json.Marshal %v", err))
+				exit(1)
 			}
-			perr("VERBOSE json [%s]", sendMessageJSON)
-
+			perr(F("VERBOSE json [%s]", sendMessageJSON))
 			requrl := fmt.Sprintf(TgApiUrl+"/bot%s/sendMessage", TgToken)
-			perr("VERBOSE url [%s]", requrl)
+			perr(F("VERBOSE url [%s]", requrl))
 			resp, err = http.Post(
 				requrl,
 				"application/json",
 				bytes.NewReader(sendMessageJSON),
 			)
-			if err != nil {
-				perr("ERROR http.Post %v", err)
-				os.Exit(1)
+			if err!=nil {
+				perr(F("ERROR http.Post %v", err))
+				exit(1)
 			}
+			
 		} else {
+			
 			editMessageText := TgEditMessageRequest{
 				TgSendMessageRequest: TgSendMessageRequest{
-					ChatId:                TgChatIds[i],
-					Text:                  TgMessageText,
-					ParseMode:             TgParseMode,
-					DisableNotification:   TgDisableNotification,
+					ChatId: TgChatIds[i],
+					Text: TgMessageText,
+					ParseMode: TgParseMode,
+					DisableNotification: TgDisableNotification,
 					DisableWebPagePreview: TgDisableWebPagePreview,
 				},
 				MessageId: int64(TgMessageIds[i]),
 			}
 			editMessageTextJSON, err := json.Marshal(editMessageText)
-			if err != nil {
-				perr("ERROR json.Marshal %v", err)
-				os.Exit(1)
+			if err!=nil {
+				perr(F("ERROR json.Marshal %v", err))
+				exit(1)
 			}
-			perr("VERBOSE json [%s]", editMessageTextJSON)
-
+			perr(F("VERBOSE json [%s]", editMessageTextJSON))
 			requrl := fmt.Sprintf(TgApiUrl+"/bot%s/editMessageText", TgToken)
-			perr("VERBOSE url [%s]", requrl)
+			perr(F("VERBOSE url [%s]", requrl))
 			resp, err = http.Post(
 				requrl,
 				"application/json",
 				bytes.NewReader(editMessageTextJSON),
 			)
-			if err != nil {
-				perr("ERROR http.Post %v", err)
-				os.Exit(1)
+			if err!=nil {
+				perr(F("ERROR http.Post %v", err))
+				exit(1)
 			}
 		}
-
-		perr("VERBOSE resp.StatusCode [%v]", resp.StatusCode)
+		perr(F("VERBOSE resp.StatusCode [%v]", resp.StatusCode))
 		err = json.NewDecoder(resp.Body).Decode(&smresp)
-		if err != nil {
-			perr("ERROR json.Decode %v", err)
-			os.Exit(1)
+		if err!=nil {
+			perr(F("ERROR json.Decode %v", err))
+			exit(1)
 		}
 		if !smresp.OK {
-			perr("ERROR api response not ok %+v", smresp)
-			os.Exit(1)
+			perr(F("ERROR api response not ok %+v", smresp))
+			exit(1)
 		}
+		pout(F("%d", smresp.Result.MessageId)+NL)
 
-		fmt.Printf("%d"+NL, smresp.Result.MessageId)
 	}
 
 	/*
 		if CgiMode {
-			fmt.Println("Content-Type: text/plain")
-			fmt.Println("Content-Length: 0")
-			fmt.Println()
+			pout("Content-Type: text/plain"+NL)
+			pout("Content-Length: 0"+NL)
+			pout(NL)
 		}
 	*/
 }
 
-func perr(msg string, args ...interface{}) {
-	if strings.HasPrefix(msg, "VERBOSE ") && !VERBOSE {
-		return
-	}
+func perr(msg string) {
+	if strings.HasPrefix(msg, "VERBOSE ") && !VERBOSE { return }
 	tnow := time.Now().Local()
 	ts := fmt.Sprintf(
 		"%d:%02d%02d:%02d%02d%02d",
 		tnow.Year()%1000, tnow.Month(), tnow.Day(),
 		tnow.Hour(), tnow.Minute(), tnow.Second(),
 	)
-	msgtext := msg
-	if len(args) > 0 {
-		msgtext = fmt.Sprintf(msg, args...)
-	}
-	if TgToken != "" {
-		msgtext = strings.ReplaceAll(msgtext, TgToken, "[TgToken]")
-	}
-	fmt.Fprint(os.Stderr, "<"+ts+">"+SP+msgtext+NL)
+	if TgToken!="" { msg = strings.ReplaceAll(msg, TgToken, "[TgToken]") }
+	fmt.Fprint(os.Stderr, "<"+ts+">"+SP+msg+NL)
 }
 
 type TgSendMessageRequest struct {
-	ChatId                int64  `json:"chat_id"`
-	Text                  string `json:"text"`
-	ParseMode             string `json:"parse_mode,omitempty"`
-	DisableNotification   bool   `json:"disable_notification"`
-	DisableWebPagePreview bool   `json:"disable_web_page_preview"`
+	ChatId int64 `json:"chat_id"`
+	Text string `json:"text"`
+	ParseMode string `json:"parse_mode,omitempty"`
+	DisableNotification bool `json:"disable_notification"`
+	DisableWebPagePreview bool `json:"disable_web_page_preview"`
 }
 
 type TgEditMessageRequest struct {
